@@ -1,6 +1,2 @@
-node_modules/
-.vercel/
-.env
-.env.*
-server.js
-*.log
+.vercel
+node_modules

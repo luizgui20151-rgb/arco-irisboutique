@@ -1,0 +1,8 @@
+{
+  "name": "arcoiris-boutique",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "^3.8.0"
+  }
+}

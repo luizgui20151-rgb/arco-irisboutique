@@ -1361,6 +1361,9 @@
         <button type="button" class="btn btn-wa" onclick="enviarWhatsApp()">
           <svg aria-hidden="true"><use href="#ico-wa"/></svg> Enviar pedido no WhatsApp
         </button>
+        <button type="button" id="limparSacolaBtn" onclick="limparSacola()" style="display:none;background:none;border:0;color:var(--rosa-escuro);font-weight:700;font-size:0.82rem;cursor:pointer;padding:6px;">
+          Limpar sacola
+        </button>
       </div>
     </div>
   </div>
@@ -1801,6 +1804,14 @@
       atualizarSacola();
     }
 
+    function limparSacola() {
+      if (!sacola.length) return;
+      sacola = [];
+      salvarEstado();
+      atualizarSacola();
+      mostrarToast("Sacola limpa!");
+    }
+
     function atualizarSacola() {
       const totalQtd = sacola.reduce((s, i) => s + i.qtd, 0);
       const subtotal = sacola.reduce((s, i) => s + (i.preco ? i.preco * i.qtd : 0), 0);
@@ -1824,6 +1835,9 @@
         waFlutTxt.style.display = "none";
         waFlut.setAttribute("aria-label", "Falar no WhatsApp");
       }
+
+      const limparBtn = document.getElementById("limparSacolaBtn");
+      if (limparBtn) limparBtn.style.display = totalQtd > 0 ? "block" : "none";
 
       const cont = document.getElementById("sacolaItens");
       if (!sacola.length) {

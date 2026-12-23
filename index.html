@@ -1352,6 +1352,11 @@
           <button type="button" class="entrega-btn" data-entrega="Envio para outra cidade (Brasil)" aria-pressed="false">🇧🇷 Envio<br/>Brasil</button>
         </div>
         <input type="text" class="campo-crianca" id="campoCrianca" aria-label="Idade ou nome da criança (opcional)" placeholder="Opcional: idade ou nome da criança (ex: 8 anos)" />
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="text" class="campo-crianca" id="campoCep" inputmode="numeric" maxlength="9" aria-label="CEP para calcular frete" placeholder="CEP p/ estimar frete (ex: 45650-000)" style="flex:1;" />
+          <button type="button" class="entrega-btn selecionado" id="btnCalcFrete" onclick="calcularFrete()" style="padding:10px 14px;white-space:nowrap;">Calcular</button>
+        </div>
+        <div id="freteResultado" style="font-size:0.78rem;color:var(--muted);line-height:1.35;"></div>
       </div>
 
       <div class="drawer-base">
@@ -1875,6 +1880,45 @@
       }
     }
 
+    let freteInfo = null;
+
+    async function calcularFrete() {
+      const res = document.getElementById("freteResultado");
+      const raw = document.getElementById("campoCep").value.replace(/\D/g, "");
+      if (raw.length !== 8) {
+        freteInfo = null;
+        res.innerHTML = `<span style="color:var(--rosa-escuro);font-weight:700;">Digite um CEP válido com 8 números.</span>`;
+        return;
+      }
+      res.textContent = "Calculando frete...";
+      try {
+        const r = await fetch(`https://viacep.com.br/ws/${raw}/json/`);
+        const d = await r.json();
+        if (d.erro) {
+          freteInfo = null;
+          res.innerHTML = `<span style="color:var(--rosa-escuro);font-weight:700;">CEP não encontrado.</span>`;
+          return;
+        }
+        const cidade = d.localidade || "";
+        const uf = d.uf || "";
+        let textoEstimativa = "";
+        if (cidade.toLowerCase() === "ilhéus" || cidade.toLowerCase() === "ilheus") {
+          textoEstimativa = "Retirada grátis na loja · Motoboy local R$ 8 a R$ 15 (confirma no Zap)";
+        } else if (uf === "BA") {
+          textoEstimativa = "PAC est. R$ 22 a R$ 32 (4–7 dias) · SEDEX est. R$ 38 a R$ 52";
+        } else if (["SE","AL","PE","PB","RN","CE","PI","MA","MG","ES","RJ","SP"].includes(uf)) {
+          textoEstimativa = "PAC est. R$ 30 a R$ 44 (6–10 dias) · SEDEX est. R$ 52 a R$ 78";
+        } else {
+          textoEstimativa = "PAC est. R$ 38 a R$ 58 (8–14 dias) · SEDEX est. R$ 68 a R$ 98";
+        }
+        freteInfo = { cep: raw.replace(/^(\d{5})(\d{3})$/, "$1-$2"), local: `${cidade} - ${uf}`, texto: textoEstimativa };
+        res.innerHTML = `<strong>${escHtml(freteInfo.local)}</strong><br/>${escHtml(freteInfo.texto)}<br/><small style="opacity:0.78;">Valor estimado; confirmamos o exato no WhatsApp.</small>`;
+      } catch (e) {
+        freteInfo = null;
+        res.innerHTML = `<span style="color:var(--rosa-escuro);font-weight:700;">Erro ao consultar CEP. Tente novamente.</span>`;
+      }
+    }
+
     function enviarWhatsApp() {
       if (!sacola.length) return mostrarToast("Adicione pelo menos 1 peça antes de enviar!", false);
       const subtotal = sacola.reduce((s, i) => s + (i.preco ? i.preco * i.qtd : 0), 0);
@@ -1888,6 +1932,7 @@
         "",
         ...(subtotal > 0 ? [`Subtotal com preço: ${fmt(subtotal)}${temSobConsulta ? " (+ itens a consultar)" : ""}`] : []),
         `Preferência: ${entregaSel}`,
+        ...(freteInfo ? [`CEP: ${freteInfo.cep} (${freteInfo.local})`, `Frete estimado: ${freteInfo.texto}`] : []),
         ...(infoCrianca ? [`Idade / criança: ${infoCrianca}`] : []),
         "Estão disponíveis?"
       ];
@@ -2165,8 +2210,8 @@
         }));
 
         PRODUTOS.forEach(p => {
-          if (!tamSel[p.id] || !p.tamanhos.includes(tamSel[p.id])) {
-            tamSel[p.id] = p.tamanhos[0] || "Único";
+          if (!tamanhosSel[p.id] || !p.tamanhos.includes(tamanhosSel[p.id])) {
+            tamanhosSel[p.id] = p.tamanhos[0] || "Único";
           }
         });
         renderizarProdutos();

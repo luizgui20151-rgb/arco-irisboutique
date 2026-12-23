@@ -189,7 +189,12 @@
           <div class="field"><label>Selo (curto)</label><input id="nSelo" placeholder="Ex: Lançamento!" /></div>
         </div>
         <div class="field"><label>Tamanhos (separados por vírgula)</label><input id="nTams" value="04,06,08,10" /></div>
-        <div class="field"><label>Link da foto (ou img/arquivo.jpg)</label><input id="nImg" value="img/loja-nova.jpg" /></div>
+        <div class="field">
+          <label>Foto da peça (tirar foto ou escolher da galeria)</label>
+          <input id="nFotoFile" type="file" accept="image/*" style="padding:8px;" />
+          <small id="nFotoStatus" style="display:block;font-size:0.75rem;color:var(--muted);margin-top:4px;">Opcional: envia direto pro celular / Supabase Storage.</small>
+        </div>
+        <div class="field"><label>Ou link da foto (img/arquivo.jpg)</label><input id="nImg" value="img/loja-nova.jpg" /></div>
         <div class="field"><label>Descrição curta</label><textarea id="nDesc" rows="2" placeholder="Detalhes da peça..."></textarea></div>
         <div class="card-foot">
           <button type="button" class="btn" onclick="fecharModalNova()">Cancelar</button>
@@ -325,6 +330,10 @@
             <button type="button" class="btn ${p.disponivel ? "btn-ok" : "btn-off"}" onclick="alternarEstoque(${p.id}, ${!p.disponivel})">
               ${p.disponivel ? "✅ Disponível" : "❌ Esgotado"}
             </button>
+            <label class="btn" style="margin:0;cursor:pointer;" title="Trocar foto pelo celular">
+              📷 Foto
+              <input type="file" accept="image/*" style="display:none;" onchange="trocarFoto(${p.id}, this.files[0])" />
+            </label>
             <button type="button" class="btn btn-pink" onclick="salvarPeca(${p.id})">Salvar</button>
           </div>
         </article>
@@ -355,11 +364,54 @@
       toast("Atualizado em tempo real! ⚡");
     }
 
+    async function subirFotoStorage(file) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const filePath = `peca-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const { error } = await sb.storage.from("produtos-fotos").upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type || "image/jpeg"
+      });
+      if (error) throw error;
+      const { data } = sb.storage.from("produtos-fotos").getPublicUrl(filePath);
+      return data.publicUrl;
+    }
+
+    async function trocarFoto(id, file) {
+      if (!file) return;
+      toast("Enviando foto...");
+      try {
+        const publicUrl = await subirFotoStorage(file);
+        const { error } = await sb.from("produtos").update({ imagem: publicUrl }).eq("id", id);
+        if (error) throw error;
+        const p = produtos.find(x => x.id === id);
+        if (p) p.imagem = publicUrl;
+        renderizar();
+        toast("Foto atualizada no site! 📷✨");
+      } catch (err) {
+        toast("Erro ao subir foto");
+      }
+    }
+
     function abrirModalNova() { document.getElementById("modalNova").classList.add("open"); }
     function fecharModalNova() { document.getElementById("modalNova").classList.remove("open"); }
 
     document.getElementById("formNova").addEventListener("submit", async e => {
       e.preventDefault();
+      let imagemUrl = document.getElementById("nImg").value.trim() || "img/loja-nova.jpg";
+      const fileInput = document.getElementById("nFotoFile");
+      const statusEl = document.getElementById("nFotoStatus");
+      if (fileInput.files && fileInput.files[0]) {
+        statusEl.textContent = "Enviando foto...";
+        try {
+          imagemUrl = await subirFotoStorage(fileInput.files[0]);
+          statusEl.textContent = "Foto enviada!";
+        } catch (err) {
+          statusEl.textContent = "Erro ao enviar foto.";
+          toast("Erro ao subir foto");
+          return;
+        }
+      }
       const precoRaw = document.getElementById("nPreco").value.trim();
       const nova = {
         nome: document.getElementById("nNome").value.trim(),
@@ -370,7 +422,7 @@
         preco: precoRaw === "" ? null : Number(precoRaw),
         descricao: document.getElementById("nDesc").value.trim(),
         tamanhos: document.getElementById("nTams").value.split(",").map(s => s.trim()).filter(Boolean),
-        imagem: document.getElementById("nImg").value.trim() || "img/loja-nova.jpg",
+        imagem: imagemUrl,
         disponivel: true,
         ordem: produtos.length + 1
       };

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Admin — Arco-Íris Boutique Infantil</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #fffaf7;
+      --card: #ffffff;
+      --ink: #2b2229;
+      --muted: #6f616b;
+      --pink: #e9538f;
+      --pink-dark: #c93b75;
+      --gold: #d4a149;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --off: #b91c1c;
+      --off-bg: #fee2e2;
+      --border: #f0dde5;
+      --shadow: 0 10px 28px rgba(43, 34, 41, 0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+    .rainbow { height: 5px; background: linear-gradient(90deg, #ff7eb3, #ffb86c, #ffd86f, #7bdcb5, #7cc6fe, #c39bff); }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255, 250, 247, 0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .head-in {
+      max-width: 980px; margin: 0 auto; padding: 14px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    h1 { font-family: 'Fredoka', sans-serif; font-size: 1.2rem; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 9px 14px; border-radius: 999px; font-weight: 700; font-size: 0.84rem;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-pink { background: var(--pink); color: #fff; border-color: var(--pink); }
+    .btn-pink:hover { background: var(--pink-dark); }
+    .btn-ok { background: var(--ok-bg); color: var(--ok); border-color: #86efac; }
+    .btn-off { background: var(--off-bg); color: var(--off); border-color: #fca5a5; }
+    .wrap { max-width: 980px; margin: 22px auto; padding: 0 16px; }
+
+    /* Login */
+    .login-box {
+      max-width: 410px; margin: 60px auto; background: #fff;
+      border: 1px solid var(--border); border-radius: 24px; padding: 28px 24px;
+      box-shadow: var(--shadow);
+    }
+    .login-box h2 { font-family: 'Fredoka', sans-serif; font-size: 1.5rem; margin-bottom: 6px; }
+    .login-box p { font-size: 0.88rem; color: var(--muted); margin-bottom: 18px; }
+    label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 5px; color: var(--ink); }
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--border); font-family: inherit; font-size: 0.9rem;
+      background: #fff; color: var(--ink); outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--pink); }
+    .field { margin-bottom: 12px; }
+    .msg { margin-top: 12px; font-size: 0.84rem; font-weight: 600; color: var(--off); }
+    .msg.ok { color: var(--ok); }
+
+    /* Painel */
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+    }
+    .stats { font-size: 0.86rem; color: var(--muted); font-weight: 600; }
+    .stats strong { color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+    }
+    .card.esgotado { opacity: 0.72; border-style: dashed; }
+    .card-top { display: flex; gap: 12px; align-items: center; }
+    .thumb {
+      width: 72px; height: 86px; border-radius: 12px; object-fit: cover;
+      background: #fdeef4; flex-shrink: 0; border: 1px solid var(--border);
+    }
+    .card-meta { flex: 1; min-width: 0; }
+    .card-meta strong { display: block; font-size: 0.96rem; line-height: 1.2; }
+    .card-meta small { font-size: 0.76rem; color: var(--muted); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card-foot { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+    .card-foot .btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 0.8rem; }
+
+    /* Modal Nova Peça */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(43, 34, 41, 0.5);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: min(460px, 100%); max-height: 92vh; overflow-y: auto;
+      background: #fff; border-radius: 24px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22);
+    }
+    .modal h3 { font-family: 'Fredoka', sans-serif; font-size: 1.3rem; margin-bottom: 12px; }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 0.84rem; font-weight: 600; display: none; z-index: 60;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="rainbow"></div>
+  <header>
+    <div class="head-in">
+      <div>
+        <h1>🌈 Painel Admin — Arco-Íris</h1>
+        <span class="sub" id="userLabel">Acesso restrito da loja</span>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/" target="_blank">👀 Ver loja</a>
+        <button class="btn btn-pink" id="btnNova" style="display:none" onclick="abrirModalNova()">+ Nova peça</button>
+        <button class="btn" id="btnSair" style="display:none" onclick="sair()">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- TELA DE LOGIN -->
+    <section id="loginView" class="login-box">
+      <h2>Entrar no Painel</h2>
+      <p>Somente o e-mail autorizado da loja consegue editar peças, preços e estoque. As mudanças aparecem em tempo real no site.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" type="email" required placeholder="seu@email.com" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="senha">Senha</label>
+          <input id="senha" type="password" required placeholder="Sua senha" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-pink" style="width:100%;justify-content:center;padding:12px;">Entrar</button>
+      </form>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <!-- TELA DE GESTÃO -->
+    <section id="adminView" style="display:none;">
+      <div class="top-bar">
+        <div class="stats" id="stats">Carregando peças...</div>
+        <input id="busca" placeholder="Buscar peça ou marca..." style="max-width:250px;border-radius:999px;padding:9px 14px;" />
+      </div>
+      <div class="grid" id="listaProdutos"></div>
+    </section>
+  </main>
+
+  <!-- MODAL NOVA PEÇA -->
+  <div class="modal-bg" id="modalNova" onclick="if(event.target===this)fecharModalNova()">
+    <div class="modal">
+      <h3>+ Adicionar nova peça</h3>
+      <form id="formNova">
+        <div class="field"><label>Nome da peça *</label><input id="nNome" required placeholder="Ex: Vestido Jardim Floral" /></div>
+        <div class="row2">
+          <div class="field"><label>Marca</label><input id="nMarca" placeholder="Ex: Siri Kids" value="Novidade" /></div>
+          <div class="field">
+            <label>Categoria</label>
+            <select id="nCat">
+              <option value="novidades">Novidades</option>
+              <option value="praia">Moda Praia</option>
+              <option value="conjuntos">Conjuntos</option>
+              <option value="festas">Festas & Natal</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Preço (deixe vazio p/ consulta)</label><input id="nPreco" type="number" step="0.01" placeholder="119.90" /></div>
+          <div class="field"><label>Selo (curto)</label><input id="nSelo" placeholder="Ex: Lançamento!" /></div>
+        </div>
+        <div class="field"><label>Tamanhos (separados por vírgula)</label><input id="nTams" value="04,06,08,10" /></div>
+        <div class="field"><label>Link da foto (ou img/arquivo.jpg)</label><input id="nImg" value="img/loja-nova.jpg" /></div>
+        <div class="field"><label>Descrição curta</label><textarea id="nDesc" rows="2" placeholder="Detalhes da peça..."></textarea></div>
+        <div class="card-foot">
+          <button type="button" class="btn" onclick="fecharModalNova()">Cancelar</button>
+          <button type="submit" class="btn btn-pink">Salvar peça</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SUPABASE_URL = "https://nunzvsqnkilsgxamxngz.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_7rKTsB8OqjgxOmpQHQgf6A_hnP3oo9L";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let produtos = [];
+    let toastTimer;
+
+    function toast(txt) {
+      const el = document.getElementById("toast");
+      el.textContent = txt;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+    }
+
+    async function verificarSessao() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        mostrarLogin();
+        return;
+      }
+      const { data: adminRow } = await sb
+        .from("admins")
+        .select("email")
+        .eq("email", session.user.email.toLowerCase())
+        .maybeSingle();
+
+      if (!adminRow) {
+        await sb.auth.signOut();
+        mostrarLogin("Esse e-mail não tem permissão de admin.");
+        return;
+      }
+
+      document.getElementById("userLabel").textContent = "Logado como " + session.user.email;
+      document.getElementById("loginView").style.display = "none";
+      document.getElementById("adminView").style.display = "block";
+      document.getElementById("btnNova").style.display = "inline-flex";
+      document.getElementById("btnSair").style.display = "inline-flex";
+      carregarProdutos();
+    }
+
+    function mostrarLogin(erro) {
+      document.getElementById("userLabel").textContent = "Acesso restrito da loja";
+      document.getElementById("loginView").style.display = "block";
+      document.getElementById("adminView").style.display = "none";
+      document.getElementById("btnNova").style.display = "none";
+      document.getElementById("btnSair").style.display = "none";
+      if (erro) document.getElementById("loginMsg").textContent = erro;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const msg = document.getElementById("loginMsg");
+      msg.className = "msg";
+      msg.textContent = "Entrando...";
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("senha").value
+      });
+      if (error) {
+        msg.textContent = "E-mail ou senha inválidos.";
+        return;
+      }
+      msg.textContent = "";
+      verificarSessao();
+    });
+
+    async function sair() {
+      await sb.auth.signOut();
+      mostrarLogin();
+    }
+
+    async function carregarProdutos() {
+      const { data, error } = await sb
+        .from("produtos")
+        .select("*")
+        .order("ordem", { ascending: true })
+        .order("id", { ascending: true });
+      if (error) {
+        toast("Erro ao carregar peças");
+        return;
+      }
+      produtos = data || [];
+      renderizar();
+    }
+
+    function renderizar() {
+      const q = document.getElementById("busca").value.trim().toLowerCase();
+      const visiveis = produtos.filter(p => !q || (p.nome + " " + p.marca).toLowerCase().includes(q));
+      const disp = produtos.filter(p => p.disponivel).length;
+      document.getElementById("stats").innerHTML = `<strong>${disp}</strong> disponíveis · <strong>${produtos.length - disp}</strong> esgotadas · total ${produtos.length}`;
+
+      document.getElementById("listaProdutos").innerHTML = visiveis.map(p => `
+        <article class="card ${p.disponivel ? "" : "esgotado"}">
+          <div class="card-top">
+            <img class="thumb" src="${esc(p.imagem)}" alt="${esc(p.nome)}" />
+            <div class="card-meta">
+              <strong>${esc(p.nome)}</strong>
+              <small>${esc(p.marca)} · ${esc(p.categoria)}</small>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label>Preço (R$)</label>
+              <input id="preco-${p.id}" type="number" step="0.01" placeholder="Consulta" value="${p.preco ?? ""}" />
+            </div>
+            <div>
+              <label>Selo</label>
+              <input id="selo-${p.id}" value="${esc(p.selo || "")}" placeholder="Ex: Último!" />
+            </div>
+          </div>
+          <div>
+            <label>Tamanhos (separados por vírgula)</label>
+            <input id="tam-${p.id}" value="${esc((p.tamanhos || []).join(","))}" />
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn ${p.disponivel ? "btn-ok" : "btn-off"}" onclick="alternarEstoque(${p.id}, ${!p.disponivel})">
+              ${p.disponivel ? "✅ Disponível" : "❌ Esgotado"}
+            </button>
+            <button type="button" class="btn btn-pink" onclick="salvarPeca(${p.id})">Salvar</button>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    async function alternarEstoque(id, novoStatus) {
+      const { error } = await sb.from("produtos").update({ disponivel: novoStatus }).eq("id", id);
+      if (error) { toast("Sem permissão ou erro ao atualizar"); return; }
+      const p = produtos.find(x => x.id === id);
+      if (p) p.disponivel = novoStatus;
+      renderizar();
+      toast(novoStatus ? "Voltou pro site em tempo real! ✅" : "Marcada como esgotada no site! ❌");
+    }
+
+    async function salvarPeca(id) {
+      const precoRaw = document.getElementById("preco-" + id).value.trim();
+      const preco = precoRaw === "" ? null : Number(precoRaw);
+      const selo = document.getElementById("selo-" + id).value.trim();
+      const tamanhos = document.getElementById("tam-" + id).value
+        .split(",").map(s => s.trim()).filter(Boolean);
+
+      const { error } = await sb.from("produtos").update({ preco, selo, tamanhos }).eq("id", id);
+      if (error) { toast("Erro ao salvar"); return; }
+      const p = produtos.find(x => x.id === id);
+      if (p) { p.preco = preco; p.selo = selo; p.tamanhos = tamanhos; }
+      renderizar();
+      toast("Atualizado em tempo real! ⚡");
+    }
+
+    function abrirModalNova() { document.getElementById("modalNova").classList.add("open"); }
+    function fecharModalNova() { document.getElementById("modalNova").classList.remove("open"); }
+
+    document.getElementById("formNova").addEventListener("submit", async e => {
+      e.preventDefault();
+      const precoRaw = document.getElementById("nPreco").value.trim();
+      const nova = {
+        nome: document.getElementById("nNome").value.trim(),
+        marca: document.getElementById("nMarca").value.trim() || "Novidade",
+        categoria: document.getElementById("nCat").value,
+        selo: document.getElementById("nSelo").value.trim(),
+        cor_selo: "rosa",
+        preco: precoRaw === "" ? null : Number(precoRaw),
+        descricao: document.getElementById("nDesc").value.trim(),
+        tamanhos: document.getElementById("nTams").value.split(",").map(s => s.trim()).filter(Boolean),
+        imagem: document.getElementById("nImg").value.trim() || "img/loja-nova.jpg",
+        disponivel: true,
+        ordem: produtos.length + 1
+      };
+      const { error } = await sb.from("produtos").insert(nova);
+      if (error) { toast("Erro ao adicionar peça"); return; }
+      fecharModalNova();
+      document.getElementById("formNova").reset();
+      await carregarProdutos();
+      toast("Nova peça publicada em tempo real! 🌈");
+    });
+
+    document.getElementById("busca").addEventListener("input", renderizar);
+    verificarSessao();
+  </script>
+</body>
+</html>

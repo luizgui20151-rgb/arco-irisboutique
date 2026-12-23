@@ -20,6 +20,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#C22F6B" />
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1402,7 +1403,7 @@
     const WHATSAPP = "557391566789";
     const STORAGE_KEY = "arcoiris_sacola_v3";
 
-    const PRODUTOS = [
+    let PRODUTOS = [
       {
         id: 1,
         nome: "Maiô Babado Arco-Íris",
@@ -2132,6 +2133,52 @@
     });
     renderizarProdutos();
     atualizarSacola();
+
+    /* ================== SUPABASE REALTIME (ESTOQUE AO VIVO) ================== */
+    (function conectarSupabaseTempoReal() {
+      if (!window.supabase) return;
+      const sb = window.supabase.createClient(
+        "https://nunzvsqnkilsgxamxngz.supabase.co",
+        "sb_publishable_7rKTsB8OqjgxOmpQHQgf6A_hnP3oo9L"
+      );
+
+      async function sincronizarProdutos() {
+        const { data, error } = await sb
+          .from("produtos")
+          .select("*")
+          .eq("disponivel", true)
+          .order("ordem", { ascending: true })
+          .order("id", { ascending: true });
+        if (error || !data) return;
+
+        PRODUTOS = data.map(p => ({
+          id: p.id,
+          nome: p.nome,
+          marca: p.marca,
+          categoria: p.categoria,
+          selo: p.selo || "",
+          corSelo: p.cor_selo || "rosa",
+          preco: p.preco != null ? Number(p.preco) : null,
+          desc: p.descricao || "",
+          tamanhos: Array.isArray(p.tamanhos) ? p.tamanhos : [],
+          imagem: p.imagem || "img/loja-nova.jpg"
+        }));
+
+        PRODUTOS.forEach(p => {
+          if (!tamSel[p.id] || !p.tamanhos.includes(tamSel[p.id])) {
+            tamSel[p.id] = p.tamanhos[0] || "Único";
+          }
+        });
+        renderizarProdutos();
+      }
+
+      sincronizarProdutos();
+      sb.channel("arcoiris-produtos-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, () => {
+          sincronizarProdutos();
+        })
+        .subscribe();
+    })();
 
     /* ================== EFEITOS VISUAIS & PROGRESSO ================== */
     const semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;

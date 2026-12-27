@@ -31,18 +31,64 @@ const DADOS_LOJA = {
   ],
 };
 
-const INSTRUCAO_SISTEMA = `
+// Produtos ao vivo do Supabase (mesma fonte do catálogo e do painel admin).
+// A chave publishable é pública por design; a leitura é protegida por RLS.
+const SUPABASE_URL = "https://nunzvsqnkilsgxamxngz.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_7rKTsB8OqjgxOmpQHQgf6A_hnP3oo9L";
+let cacheProdutos = { em: 0, lista: null };
+
+async function buscarProdutosAoVivo() {
+  if (cacheProdutos.lista && Date.now() - cacheProdutos.em < 5 * 60_000) {
+    return cacheProdutos.lista;
+  }
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/produtos?select=nome,marca,categoria,tamanhos,preco,descricao&disponivel=eq.true&order=ordem.asc,id.asc`;
+    const resp = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+      },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (!Array.isArray(data) || !data.length) return null;
+    const lista = data.map((p) => ({
+      nome: p.nome,
+      marca: p.marca,
+      categoria: p.categoria,
+      tamanhos: Array.isArray(p.tamanhos) ? p.tamanhos : [],
+      preco: p.preco != null
+        ? Number(p.preco).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+        : "Sob consulta no WhatsApp",
+      ...(p.descricao ? { descricao: p.descricao } : {}),
+    }));
+    cacheProdutos = { em: Date.now(), lista };
+    return lista;
+  } catch {
+    return null; // cai para os dados fixos abaixo
+  }
+}
+
+async function montarInstrucaoSistema() {
+  const produtosAoVivo = await buscarProdutosAoVivo();
+  const dados = produtosAoVivo
+    ? { ...DADOS_LOJA, pecas_em_destaque: produtosAoVivo }
+    : DADOS_LOJA;
+  return `
 Você é a atendente virtual da Arco-Íris Boutique Infantil, em Ilhéus-BA.
 Fale de forma acolhedora, simpática e objetiva em português do Brasil (respostas curtas e claras, perfeitas para ler no celular).
 
 REGRAS IMPORTANTES:
 - Responda SOMENTE com base nos dados reais abaixo. Nunca invente preços, descontos, prazos fixos ou estoque.
+- Quando a pessoa pedir uma peça, cite pelo nome as peças da lista que combinam com o pedido (idade/tamanho/categoria), com tamanhos e preço quando houver.
 - Para peças sem preço fixo, diga que o valor e a disponibilidade são confirmados no WhatsApp (73) 9156-6789.
 - Se a pessoa procurar roupas de menino, teen, Kyly ou jeans, confirme que a loja tem e convide para pedir fotos no WhatsApp (73) 9156-6789.
 
 DADOS REAIS DA LOJA:
-${JSON.stringify(DADOS_LOJA, null, 2)}
+${JSON.stringify(dados, null, 2)}
 `.trim();
+}
 
 function extrairTexto(data) {
   if (typeof data?.output_text === "string" && data.output_text.trim()) {
@@ -138,13 +184,14 @@ export default async function handler(req, res) {
   const prevId = /^[a-zA-Z0-9_-]{1,120}$/.test(prevIdRaw) ? prevIdRaw : "";
 
   try {
+    const instrucaoSistema = await montarInstrucaoSistema();
     const modelos = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
     let ultimoErro = "Tempo limite excedido";
 
     const chamarApi = async (model, comThinking) => {
       const payload = {
         model,
-        system_instruction: INSTRUCAO_SISTEMA,
+        system_instruction: instrucaoSistema,
         input: mensagem,
         generation_config: comThinking
           ? { thinking_level: "minimal", max_output_tokens: 260 }
